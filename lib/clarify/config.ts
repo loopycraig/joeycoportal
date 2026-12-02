@@ -31,7 +31,7 @@ export const JOEY = {
 
 /**
  * Match Attempts: one per Joey proposed for a Host's search. Read while a Joey is at Match Ready to
- * tell "Joining the Joey Community" from "Matching with Your Host".
+ * tell "Joining the JoeyCo Community" from "Matching with Your Host".
  */
 export const MATCH_ATTEMPT = {
   object: "c_match_attempt",

@@ -1,8 +1,7 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
-import { agreementsUnlocked } from "@/lib/joey/queries";
+import { requireMatchedJoey } from "@/lib/joey/queries";
 
-// Agreements opens at Match Ready (or once matched). Before that, Joeys stay on their application.
+// Agreements opens once matched. Before that, Joeys stay on Getting Started.
 export default function JoeyAgreementsLayout({ children }: { children: React.ReactNode }) {
   return (
     <Suspense>
@@ -12,6 +11,6 @@ export default function JoeyAgreementsLayout({ children }: { children: React.Rea
 }
 
 async function Guard({ children }: { children: React.ReactNode }) {
-  if (!(await agreementsUnlocked())) redirect("/joey/application");
+  await requireMatchedJoey();
   return <>{children}</>;
 }

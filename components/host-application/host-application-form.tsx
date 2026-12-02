@@ -28,7 +28,9 @@ import {
 // Hosts are mostly older adults: one question per screen, large type, big tap targets, plain words.
 //
 // mode "edit" is for changing a submitted application: it opens on the review, nothing autosaves,
-// and "Save changes" saves every answer at once (then sends them to Clarify).
+// and "Save changes" saves every answer at once (then sends them to Clarify). With `only`, edit mode
+// opens on that one question instead, with Cancel and Save changes (Your Home uses it for the
+// amenities question).
 
 type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "saved" } | { kind: "error"; message: string };
 
@@ -37,14 +39,18 @@ export function HostApplicationForm({
   email,
   mode = "apply",
   doneHref = "/host/application",
+  only,
 }: {
   initial: HostApplicationDraft;
   email: string;
   mode?: "apply" | "edit";
   /** Edit mode: where Cancel and a save go back to (the answers' view). */
   doneHref?: string;
+  /** Edit mode: change just this question, then save. */
+  only?: HostStepId;
 }) {
   const editing = mode === "edit";
+  const single = editing && only !== undefined;
   const router = useRouter();
   const [draft, setDraft] = useState(initial);
   const [save, setSave] = useState<SaveState>({ kind: "idle" });
@@ -61,7 +67,7 @@ export function HostApplicationForm({
 
   // Start where they left off: the first step with something unanswered, else the review.
   const [stepId, setStepId] = useState<HostStepId>(() => {
-    if (editing) return "review";
+    if (editing) return only ?? "review";
     const m = hostMissingFields(initial);
     return hostStepsFor(initial.help_types).find((s) => s.keys.some((k) => m.includes(k)))?.id ?? "review";
   });
@@ -198,7 +204,7 @@ export function HostApplicationForm({
 
   return (
     <div className="mx-auto w-full max-w-2xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
-      {step.id !== "review" && (
+      {step.id !== "review" && !single && (
         <Progress current={index + 1} total={questionCount} />
       )}
 
@@ -331,7 +337,7 @@ export function HostApplicationForm({
             {homeIsReady(draft.amenities) ? (
               <Note tone="good">Your home is Joey-ready!</Note>
             ) : (
-              homeNoteShown && (
+              (homeNoteShown || single) && (
                 <Note>
                   Your home may not be quite ready yet. A Joey needs a private bedroom and access to a bathroom, the
                   kitchen, and WiFi. We&apos;d love to help you get your space ready, so you&apos;re welcome to continue.
@@ -354,7 +360,7 @@ export function HostApplicationForm({
 
       {/* Back and Continue (or Send) */}
       <div className="mt-10 flex flex-col-reverse gap-3 border-t pt-6 sm:flex-row sm:items-center">
-        {editing && step.id === "review" ? (
+        {editing && (step.id === "review" || single) ? (
           <Link
             href={doneHref}
             className="inline-flex h-12 items-center justify-center rounded-md px-4 text-lg text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -376,7 +382,7 @@ export function HostApplicationForm({
         <p className="text-base text-muted-foreground sm:ml-auto" aria-live="polite">
           {!editing && <SaveStatus state={save} />}
         </p>
-        {step.id === "review" ? (
+        {step.id === "review" || single ? (
           <BigButton onClick={submit} disabled={submitting}>
             {editing ? (submitting ? "Saving…" : "Save changes") : submitting ? "Sending…" : "Send my answers"}
           </BigButton>

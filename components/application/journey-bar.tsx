@@ -16,6 +16,8 @@ export type JourneyStep = {
   state: StepState;
   /** Formatted date the Joey reached this step, if they have. */
   reachedOn: string | null;
+  /** Replaces the usual "Done · Nov 5" line, for steps that aren't stages (the Host's Your Home). */
+  statusText?: string;
   /** Steps reached so far open their own view of the page (see withStepLinks). */
   href?: string;
   /** The step whose view is showing. */
@@ -27,17 +29,27 @@ export type JourneyStep = {
  * click shows that step below (what was sent then, or where things stand now). Upcoming steps open
  * a short brief instead: who handles them and the typical timing.
  * `large` is for Hosts: bigger markers and type, and the compact (phone) layout up to md.
+ * `underHeader` (the default) pins it under the page header; false pins it to the top of the page.
  */
-export function JourneyBar({ steps, large = false }: { steps: JourneyStep[]; large?: boolean }) {
+export function JourneyBar({
+  steps,
+  large = false,
+  underHeader = true,
+}: {
+  steps: JourneyStep[];
+  large?: boolean;
+  underHeader?: boolean;
+}) {
   const ref = useRef<HTMLElement>(null);
 
-  // The bar sticks just under the pinned page header (h-12). Publish the combined height
-  // as --journey-h so other sticky things (the form's section list) and anchor jumps sit below both.
+  // The bar sticks just under the pinned page header (h-12), if there is one. Publish the combined
+  // height as --journey-h so other sticky things (the form's section list) and anchor jumps sit below.
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const root = document.documentElement;
-    const set = () => root.style.setProperty("--journey-h", `calc(3rem + ${el.offsetHeight}px)`);
+    const header = underHeader ? "3rem" : "0px";
+    const set = () => root.style.setProperty("--journey-h", `calc(${header} + ${el.offsetHeight}px)`);
     set();
     const ro = new ResizeObserver(set);
     ro.observe(el);
@@ -45,10 +57,10 @@ export function JourneyBar({ steps, large = false }: { steps: JourneyStep[]; lar
       ro.disconnect();
       root.style.removeProperty("--journey-h");
     };
-  }, []);
+  }, [underHeader]);
 
   return (
-    <nav ref={ref} aria-label="Your journey" className="sticky top-12 z-30 border-b bg-card">
+    <nav ref={ref} aria-label="Your journey" className={cn("sticky z-30 border-b bg-card", underHeader ? "top-12" : "top-0")}>
       <WideBar steps={steps} large={large} />
       <CompactBar steps={steps} large={large} />
     </nav>
@@ -75,7 +87,12 @@ function WideBar({ steps, large }: { steps: JourneyStep[]; large: boolean }) {
   }, [open]);
 
   return (
-    <ol ref={ref} className={cn("hidden items-start px-4 sm:px-6", large ? "py-4 md:flex" : "py-3 sm:flex")}>
+    <ol
+      ref={ref}
+      // A grid of auto columns: each starts as wide as its longest word, and spare room goes to the
+      // steps that need it, so names sit on one line when the bar has room and wrap only when not.
+      className={cn("hidden grid-flow-col items-start px-4 sm:px-6", large ? "py-4 md:grid" : "py-3 sm:grid")}
+    >
       {steps.map((s, i) => {
         const isOpen = open === s.key;
         // Keep the brief on-screen at the ends of the bar.
@@ -99,15 +116,26 @@ function WideBar({ steps, large }: { steps: JourneyStep[]; large: boolean }) {
         const itemClass =
           "group relative z-10 flex w-full min-w-0 flex-col items-center gap-1.5 rounded-md px-1 py-1 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
         return (
-          <li key={s.key} className="relative flex min-w-0 flex-1 flex-col items-center" aria-current={s.state === "current" ? "step" : undefined}>
-            {/* Connector to the previous step */}
+          // Steps differ in width, so each draws its own half of the line on either side of its
+          // marker; the halves meet at the edges between steps.
+          <li key={s.key} className="relative flex flex-col items-center" aria-current={s.state === "current" ? "step" : undefined}>
             {i > 0 && (
               <span
                 aria-hidden
                 className={cn(
-                  "absolute right-1/2 h-px w-full",
+                  "absolute left-0 right-1/2 h-px",
                   large ? "top-[1.375rem]" : "top-4",
                   s.state === "upcoming" ? "bg-border" : "bg-emerald-500/60",
+                )}
+              />
+            )}
+            {i < steps.length - 1 && (
+              <span
+                aria-hidden
+                className={cn(
+                  "absolute left-1/2 right-0 h-px",
+                  large ? "top-[1.375rem]" : "top-4",
+                  steps[i + 1].state === "upcoming" ? "bg-border" : "bg-emerald-500/60",
                 )}
               />
             )}

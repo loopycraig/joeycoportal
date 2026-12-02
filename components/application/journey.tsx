@@ -113,13 +113,9 @@ export function StageStatus({ stages, currentStage }: { stages: Stage[]; current
   const offPath = !currentStage.on_path;
   const next = offPath ? null : stages.find((s) => s.on_path && s.sort_order > currentStage.sort_order);
   const nextLabel = next ? (next.step && next.step !== currentStage.step ? next.step : next.title) : null;
-  // The Joey's own part of the background check, shown from Match Ready until it's underway.
-  const bgState =
-    currentStage.key === "background_check"
-      ? "current"
-      : currentStage.key === "approved" || currentStage.key === "matching"
-        ? "upcoming"
-        : null;
+  // The Joey's own part of the background check, while it's underway. They consented on the
+  // application (the background check disclosures), so there's nothing to ask before that.
+  const showBackgroundCheck = currentStage.key === "background_check";
 
   return (
     <section aria-labelledby="now-title" className="border-b px-6 py-8">
@@ -136,7 +132,7 @@ export function StageStatus({ stages, currentStage }: { stages: Stage[]; current
           <p className="mt-3 text-sm text-muted-foreground">Typical timing: {lowerFirst(currentStage.typical_duration)}.</p>
         )}
 
-        {(next || bgState) && (
+        {(next || showBackgroundCheck) && (
           <div className="mt-6 space-y-3 border-t pt-4 text-sm">
             {next && (
               <p>
@@ -144,18 +140,9 @@ export function StageStatus({ stages, currentStage }: { stages: Stage[]; current
                 {nextLabel}, with {next.owner_label.replace(/^You\b/, "you")}.
               </p>
             )}
-            {bgState && (
-              <TodoItem
-                state={bgState}
-                detail={
-                  bgState === "current"
-                    ? "Look for an email from our screening partner. You'll finish this on their site."
-                    : bgState === "upcoming"
-                      ? "Once you and a Host decide to move forward, we'll email you a consent link."
-                      : undefined
-                }
-              >
-                Your part: give consent for your background check
+            {showBackgroundCheck && (
+              <TodoItem state="current" detail="Look for an email from our screening partner. You'll finish this on their site.">
+                Your part: finish your background check
               </TodoItem>
             )}
           </div>

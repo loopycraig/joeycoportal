@@ -1,25 +1,19 @@
-import type { HomePhoto, HostStage } from "@/lib/host/queries";
+import type { HostStage } from "@/lib/host/queries";
 import type { ClarifyJoey } from "@/lib/clarify/matches";
 import { CandidateJoeys } from "@/components/host-application/candidate-joeys";
-import { HomePhotos } from "@/components/host-application/home-photos";
-import type { HostApplication } from "@/lib/host/application";
 
 /**
- * The current step, once they've applied: where things stand, the Joeys proposed for them (while
- * JoeyCo is finding their Joey), and photos of their home. While they're still at Getting Started,
+ * The current step, once they've applied: where things stand, and the Joeys proposed for them
+ * (while JoeyCo is finding their Joey). Photos of their home are under Your Home. While they're still at Getting Started,
  * their answers are here too (`answers`); later they're under Getting Started in the journey bar.
  */
 export function HostApplicationStatus({
-  application: a,
   currentStage,
   candidates,
-  homePhotos,
   answers,
 }: {
-  application: HostApplication;
   currentStage: HostStage;
   candidates: { joeys: ClarifyJoey[]; note: string | null };
-  homePhotos: HomePhoto[];
   answers?: React.ReactNode;
 }) {
   const justApplied = currentStage.key === "in_review";
@@ -46,8 +40,6 @@ export function HostApplicationStatus({
       <CandidateJoeys joeys={candidates.joeys} note={candidates.note} />
 
       {answers}
-
-      <HomePhotos hostId={a.host_id} initial={homePhotos} />
     </div>
   );
 }
