@@ -6,6 +6,8 @@ import { getApplicationBundle } from "@/lib/joey/queries";
 import { CONTACT_EMAIL } from "@/lib/joey/application";
 import { EmptyState, PageHeader } from "@/components/app-shell";
 import { ApplicationSummary } from "@/components/application/application-summary";
+import { createClient } from "@/lib/supabase/server";
+import { myHeadshot } from "@/lib/joey/headshots";
 
 export default function JoeyAgreementsApplicationPage() {
   return (
@@ -41,6 +43,7 @@ async function Content() {
       references={references}
       referencesEditable={false}
       contactEmail={CONTACT_EMAIL}
+      headshot={await myHeadshot(await createClient(), application.headshot_path)}
     />
   );
 }

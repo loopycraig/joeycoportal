@@ -136,12 +136,17 @@ function initials(name: string) {
     .join("");
 }
 
-export function JoeyAvatar({ name, className }: { name: string; className?: string }) {
+/** The Joey's headshot if they added one to their application, otherwise their initials. */
+export function JoeyAvatar({ name, photoUrl, className }: { name: string; photoUrl?: string | null; className?: string }) {
+  const base = `flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted font-medium text-muted-foreground ${className ?? "size-10 text-sm"}`;
+  if (photoUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- short-lived signed Storage URLs
+      <img src={photoUrl} alt="" aria-hidden className={`${base} object-cover`} />
+    );
+  }
   return (
-    <span
-      aria-hidden
-      className={`flex shrink-0 items-center justify-center rounded-full bg-muted font-medium text-muted-foreground ${className ?? "size-10 text-sm"}`}
-    >
+    <span aria-hidden className={base}>
       {initials(name)}
     </span>
   );
@@ -166,7 +171,7 @@ function ClarifyMatchRow({ match, tab }: { match: ClarifyMatch; tab: keyof Clari
         href={`/host/joeys/profile/${j.id}`}
         className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-accent/40 sm:px-6"
       >
-        <JoeyAvatar name={j.name} className="size-8 text-xs" />
+        <JoeyAvatar name={j.name} photoUrl={j.photoUrl} className="size-8 text-xs" />
         <div className="min-w-0 flex-1">
           <p className="truncate">{j.name}</p>
           {j.school && <p className="truncate text-xs text-muted-foreground">{j.school}</p>}
@@ -194,7 +199,7 @@ function ProposedList({ joeys, note }: { joeys: ClarifyJoey[]; note: string | nu
             className="flex h-full flex-col gap-3 rounded-lg border bg-card p-4 text-sm transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
             <div className="flex items-center gap-3">
-              <JoeyAvatar name={j.name} />
+              <JoeyAvatar name={j.name} photoUrl={j.photoUrl} />
               <div className="min-w-0">
                 <p className="truncate font-medium">{j.name}</p>
                 {j.school && <p className="truncate text-xs text-muted-foreground">{j.school}</p>}

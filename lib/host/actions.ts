@@ -71,3 +71,33 @@ export async function submitHostApplication(): Promise<Result | { ok: false; err
   revalidatePath("/host", "layout");
   return { ok: true };
 }
+
+/**
+ * Saves changed answers on a submitted application (all at once, no autosave), then sends them to
+ * Clarify. The stage isn't touched. If something required was left blank, nothing is saved.
+ */
+export async function updateSubmittedHostApplication(
+  answers: HostApplicationDraft,
+): Promise<Result | { ok: false; error: string; missing: string[] }> {
+  const payload = Object.fromEntries(HOST_EDITABLE_FIELDS.map((k) => [k, answers[k]]));
+  const supabase = await createClient();
+  const uid = await currentUserId(supabase);
+
+  const { error } = await supabase.rpc("update_my_submitted_host_application", { p: payload });
+  if (error) {
+    if (error.message.startsWith("missing:")) {
+      return { ok: false, error: "A few questions still need answers.", missing: error.message.slice(8).split(",") };
+    }
+    return { ok: false, error: "We couldn't save your changes. Please try again in a moment." };
+  }
+
+  if (clarifyConfigured()) {
+    try {
+      await pushHostApplication(createAdminClient(), uid);
+    } catch (e) {
+      console.error("[clarify] host push after edit failed", uid, e);
+    }
+  }
+  revalidatePath("/host", "layout");
+  return { ok: true };
+}

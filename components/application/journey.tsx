@@ -1,7 +1,9 @@
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Stage, StageEvent } from "@/lib/joey/queries";
+import Link from "next/link";
 import type { JourneyStep, StepState } from "@/components/application/journey-bar";
+import { stepStatus } from "@/components/application/step-status";
 
 /** What journeySteps needs from a stage. Joey and Host stages both have these. */
 export type JourneyStage = Pick<Stage, "key" | "sort_order" | "step" | "title" | "owner_label" | "typical_duration" | "on_path">;
@@ -50,6 +52,60 @@ export function journeySteps<S extends JourneyStage>(stages: S[], events: StageE
       reachedOn: at ? fmt(at) : null,
     };
   });
+}
+
+/**
+ * Makes the steps reached so far open their own view of `basePath`: the current step is the page
+ * itself, earlier ones are ?step=<key>. Returns the steps and the earlier step being viewed, if any
+ * (an unknown or upcoming ?step falls back to the current view).
+ */
+export function withStepLinks(steps: JourneyStep[], basePath: string, stepParam: string | undefined) {
+  const reached = (s: JourneyStep) => s.state !== "upcoming";
+  const isHere = (s: JourneyStep) => s.state === "current" || s.state === "paused";
+  const viewingKey = steps.find((s) => s.key === stepParam && reached(s) && !isHere(s))?.key ?? null;
+  const linked = steps.map((s) => ({
+    ...s,
+    href: !reached(s) ? undefined : isHere(s) ? basePath : `${basePath}?step=${encodeURIComponent(s.key)}`,
+    selected: viewingKey ? s.key === viewingKey : isHere(s),
+  }));
+  return { steps: linked, viewing: linked.find((s) => s.key === viewingKey) ?? null };
+}
+
+/** An earlier step with nothing to look back on: what it was, who handled it, and when it was done. */
+export function PastStep({ step, nowHref, large = false }: { step: JourneyStep; nowHref: string; large?: boolean }) {
+  return (
+    <div className={cn("mx-auto w-full max-w-2xl px-4 pb-16 sm:px-6", large ? "pt-8 sm:pt-12" : "pt-6")}>
+      <PastStepHeading step={step} large={large} />
+      <p className={cn("mt-3 leading-relaxed text-muted-foreground", large ? "text-xl" : "text-sm")}>
+        {step.ownerLabel} handled this step. There&apos;s nothing here to look back on or change.
+      </p>
+      <div className="mt-8">
+        <BackToNow href={nowHref} large={large} />
+      </div>
+    </div>
+  );
+}
+
+/** "Done · Nov 5" over the step's title, at the top of an earlier step's view. */
+export function PastStepHeading({ step, large = false }: { step: JourneyStep; large?: boolean }) {
+  return (
+    <>
+      <p className={cn("text-muted-foreground", large ? "text-lg" : "text-sm")}>{stepStatus(step)}</p>
+      <h2 className={cn("mt-1 font-semibold tracking-tight", large ? "text-3xl" : "text-xl")}>{step.title}</h2>
+    </>
+  );
+}
+
+/** Leaves an earlier step's view for the current one. */
+export function BackToNow({ href, large = false }: { href: string; large?: boolean }) {
+  return (
+    <Link
+      href={href}
+      className={cn("text-muted-foreground underline underline-offset-4 hover:text-foreground", large ? "text-lg" : "text-sm")}
+    >
+      Back to where things stand
+    </Link>
+  );
 }
 
 /** After submitting: where things stand, what's next, and anything the Joey needs to do. */

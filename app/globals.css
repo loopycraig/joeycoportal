@@ -75,6 +75,10 @@
   * {
     @apply border-border;
   }
+  /* The page behind an open modal doesn't scroll. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
   /* A little larger than the browser default: every rem-based size scales with it. */
   html {
     font-size: 106.25%;

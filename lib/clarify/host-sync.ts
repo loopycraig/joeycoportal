@@ -15,6 +15,8 @@ import { emailsOf } from "@/lib/clarify/matches";
 import {
   clarifyConfigured,
   createRecord,
+  isTestEmail,
+  TEST_ACCOUNT_SKIP,
   getRecord,
   listResources,
   listUpdatedAfter,
@@ -64,6 +66,7 @@ export async function pushHostApplication(admin: Admin, hostId: string): Promise
     if (appErr) throw appErr;
     if (profErr) throw profErr;
     if (app.status !== "submitted") return { ok: false, error: "Application isn't submitted" };
+    if (isTestEmail(profile.email)) return { ok: false, error: TEST_ACCOUNT_SKIP };
 
     // 1. Person (matched on email)
     const person = await upsertPersonByEmail(

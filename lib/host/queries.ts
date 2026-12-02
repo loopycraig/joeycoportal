@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getProfile } from "@/lib/profile";
 import { HOST_APPLICATION_SELECT, type HostApplication } from "@/lib/host/application";
+import { getClarifyMatches, type ClarifyJoey } from "@/lib/clarify/matches";
+import { sampleJoeysFor } from "@/lib/host/sample-joeys";
 
 export type HostStage = {
   key: string;
@@ -60,3 +62,38 @@ export const getHostApplicationBundle = cache(async () => {
     currentStage: stageList.find((s) => s.key === application.stage_key) ?? stageList[0],
   };
 });
+
+/**
+ * The Joeys proposed on the Host's Match in Clarify (deal at Search, candidate_joeys), for Hosts who
+ * aren't matched yet. A Clarify outage shows a note instead of breaking the page.
+ */
+export async function getCandidateJoeys(email: string): Promise<{ joeys: ClarifyJoey[]; note: string | null }> {
+  // Local test Host only (never in production): made-up Joeys to see the cards with.
+  const sample = sampleJoeysFor(email);
+  if (sample) return { joeys: sample, note: null };
+  try {
+    const res = await getClarifyMatches(email);
+    return res.configured ? { joeys: res.proposed, note: null } : { joeys: [], note: null };
+  } catch (e) {
+    console.error("[clarify] candidate Joeys failed", e);
+    return { joeys: [], note: "We couldn't load the Joeys we've found for you just now. Please try again in a minute." };
+  }
+}
+
+export type HomeArea = "bedroom" | "bathroom" | "common";
+export type HomePhoto = { id: string; area: HomeArea; path: string; url: string };
+
+/** The signed-in Host's home photos, oldest first, with signed URLs (their own folder). */
+export async function getHomePhotos(): Promise<HomePhoto[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("host_home_photos").select("id, area, path").order("created_at");
+  if (error) throw error;
+  if (!data.length) return [];
+  const signed = await supabase.storage.from("host-home-photos").createSignedUrls(data.map((p) => p.path), 60 * 60);
+  if (signed.error) throw signed.error;
+  const urlByPath = new Map(signed.data.map((s) => [s.path, s.signedUrl]));
+  return data.flatMap((p) => {
+    const url = urlByPath.get(p.path);
+    return url ? [{ id: p.id, area: p.area as HomeArea, path: p.path, url }] : [];
+  });
+}

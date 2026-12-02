@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, Info } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { saveHostApplicationDraft, submitHostApplication } from "@/lib/host/actions";
+import { saveHostApplicationDraft, submitHostApplication, updateSubmittedHostApplication } from "@/lib/host/actions";
 import {
   AMENITY_OPTIONS,
   CHILDCARE,
@@ -25,10 +26,25 @@ import {
 } from "@/lib/host/application";
 
 // Hosts are mostly older adults: one question per screen, large type, big tap targets, plain words.
+//
+// mode "edit" is for changing a submitted application: it opens on the review, nothing autosaves,
+// and "Save changes" saves every answer at once (then sends them to Clarify).
 
 type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "saved" } | { kind: "error"; message: string };
 
-export function HostApplicationForm({ initial, email }: { initial: HostApplicationDraft; email: string }) {
+export function HostApplicationForm({
+  initial,
+  email,
+  mode = "apply",
+  doneHref = "/host/application",
+}: {
+  initial: HostApplicationDraft;
+  email: string;
+  mode?: "apply" | "edit";
+  /** Edit mode: where Cancel and a save go back to (the answers' view). */
+  doneHref?: string;
+}) {
+  const editing = mode === "edit";
   const router = useRouter();
   const [draft, setDraft] = useState(initial);
   const [save, setSave] = useState<SaveState>({ kind: "idle" });
@@ -45,6 +61,7 @@ export function HostApplicationForm({ initial, email }: { initial: HostApplicati
 
   // Start where they left off: the first step with something unanswered, else the review.
   const [stepId, setStepId] = useState<HostStepId>(() => {
+    if (editing) return "review";
     const m = hostMissingFields(initial);
     return hostStepsFor(initial.help_types).find((s) => s.keys.some((k) => m.includes(k)))?.id ?? "review";
   });
@@ -57,6 +74,7 @@ export function HostApplicationForm({ initial, email }: { initial: HostApplicati
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const flush = useCallback(async () => {
+    if (editing) return true; // saved together with "Save changes"
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     const patch = pending.current;
@@ -71,10 +89,16 @@ export function HostApplicationForm({ initial, email }: { initial: HostApplicati
     pending.current = { ...patch, ...pending.current }; // keep for the next try
     setSave({ kind: "error", message: res.error });
     return false;
-  }, []);
+  }, [editing]);
+
+  const dirty = useRef(false);
 
   const update = <K extends keyof HostApplicationDraft>(key: K, value: HostApplicationDraft[K]) => {
     setDraft((d) => ({ ...d, [key]: value }));
+    if (editing) {
+      dirty.current = true;
+      return;
+    }
     pending.current = { ...pending.current, [key]: value };
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(flush, 700);
@@ -83,6 +107,10 @@ export function HostApplicationForm({ initial, email }: { initial: HostApplicati
   // Don't lose the last few keystrokes when leaving the page.
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
+      if (dirty.current) {
+        e.preventDefault(); // unsaved changes in edit mode
+        return;
+      }
       if (Object.keys(pending.current).length > 0) {
         flush();
         e.preventDefault();
@@ -137,13 +165,24 @@ export function HostApplicationForm({ initial, email }: { initial: HostApplicati
       setSubmitting(false);
       return;
     }
-    const res = await submitHostApplication();
+    const res = editing ? await updateSubmittedHostApplication(draft) : await submitHostApplication();
     if (!res.ok) {
       setSubmitting(false);
       setSubmitError(res.error);
+      const missingKeys = "missing" in res && Array.isArray(res.missing) ? (res.missing as string[]) : [];
+      const gap = steps.find((st) => st.keys.some((k) => missingKeys.includes(k)));
+      if (gap) {
+        goTo(gap.id);
+        setShowErrors(true);
+      }
       return;
     }
     window.scrollTo({ top: 0 });
+    if (editing) {
+      dirty.current = false;
+      router.push(`${doneHref}${doneHref.includes("?") ? "&" : "?"}saved=1`);
+      return;
+    }
     router.refresh();
   };
 
@@ -168,13 +207,13 @@ export function HostApplicationForm({ initial, email }: { initial: HostApplicati
         tabIndex={-1}
         className="mt-6 text-2xl font-semibold leading-snug tracking-tight focus:outline-none sm:text-3xl"
       >
-        {STEP_HEADINGS[step.id]}
+        {editing && step.id === "review" ? EDIT_REVIEW_HEADING : STEP_HEADINGS[step.id]}
       </h2>
 
       <div className="mt-6 space-y-8">
         {step.id === "you" && (
           <>
-            {index === 0 && (
+            {index === 0 && !editing && (
               <p className="text-lg leading-relaxed text-muted-foreground">
                 👋 Hi, it&apos;s great to meet you! These quick questions help us see if hosting a Joey is a good fit, and
                 let us know how to follow up with you.
@@ -302,6 +341,12 @@ export function HostApplicationForm({ initial, email }: { initial: HostApplicati
           </>
         )}
 
+        {step.id === "review" && editing && (
+          <p className="text-lg leading-relaxed text-muted-foreground">
+            Tap <span className="font-medium text-foreground">Change</span> next to anything you&apos;d like to update,
+            then <span className="font-medium text-foreground">Save changes</span>.
+          </p>
+        )}
         {step.id === "review" && (
           <Review draft={draft} email={email} steps={steps.map((s) => s.id)} onChange={(id) => goTo(id, { fromReview: true })} />
         )}
@@ -309,7 +354,14 @@ export function HostApplicationForm({ initial, email }: { initial: HostApplicati
 
       {/* Back and Continue (or Send) */}
       <div className="mt-10 flex flex-col-reverse gap-3 border-t pt-6 sm:flex-row sm:items-center">
-        {index > 0 ? (
+        {editing && step.id === "review" ? (
+          <Link
+            href={doneHref}
+            className="inline-flex h-12 items-center justify-center rounded-md px-4 text-lg text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Cancel
+          </Link>
+        ) : index > 0 ? (
           <button
             type="button"
             onClick={back}
@@ -322,11 +374,11 @@ export function HostApplicationForm({ initial, email }: { initial: HostApplicati
           <span />
         )}
         <p className="text-base text-muted-foreground sm:ml-auto" aria-live="polite">
-          <SaveStatus state={save} />
+          {!editing && <SaveStatus state={save} />}
         </p>
         {step.id === "review" ? (
           <BigButton onClick={submit} disabled={submitting}>
-            {submitting ? "Sending…" : "Send my answers"}
+            {editing ? (submitting ? "Saving…" : "Save changes") : submitting ? "Sending…" : "Send my answers"}
           </BigButton>
         ) : (
           <BigButton onClick={next}>
@@ -351,6 +403,8 @@ const STEP_HEADINGS: Record<HostStepId, string> = {
   home: "Does your home have these for a Joey?",
   review: "Does everything look right?",
 };
+
+const EDIT_REVIEW_HEADING = "Your answers";
 
 function Progress({ current, total }: { current: number; total: number }) {
   return (

@@ -10,7 +10,9 @@ import { ReferencesEditor } from "@/components/application/references-editor";
 import { CityPicker } from "@/components/application/city-picker";
 import { DisclosureSigner, type SignInput } from "@/components/application/disclosure-signer";
 import type { DisclosureId } from "@/lib/joey/disclosures";
-import { saveApplicationDraft, submitApplication } from "@/lib/joey/actions";
+import { saveApplicationDraft, submitApplication, updateSubmittedApplication } from "@/lib/joey/actions";
+import Link from "next/link";
+import { HeadshotPicker, type Headshot } from "@/components/application/headshot-picker";
 import {
   HEARD_ABOUT_OPTIONS,
   HOST_PREFERENCE_OPTIONS,
@@ -32,14 +34,26 @@ export function ApplicationForm({
   initial,
   email,
   references,
+  headshot,
   disclosuresSignedAt,
+  mode = "apply",
+  doneHref = "/joey/application",
 }: {
   initial: ApplicationDraft;
   email: string;
   references: Reference[];
+  headshot: { joeyId: string; current: Headshot };
   /** Stamped by the database when each disclosure was signed. */
   disclosuresSignedAt: Record<DisclosureId, string | null>;
+  /**
+   * "edit" changes a submitted application: only the answers (references and signed documents are
+   * left out), nothing autosaves, and Save changes saves them all at once.
+   */
+  mode?: "apply" | "edit";
+  /** Edit mode: where Cancel and a save go back to. */
+  doneHref?: string;
 }) {
+  const editing = mode === "edit";
   const router = useRouter();
   const [draft, setDraft] = useState(initial);
   const [refTypes, setRefTypes] = useState(references.map((r) => r.reference_type));
@@ -54,6 +68,7 @@ export function ApplicationForm({
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const flush = useCallback(async () => {
+    if (editing) return true; // saved together with "Save changes"
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     const patch = pending.current;
@@ -68,10 +83,16 @@ export function ApplicationForm({
     pending.current = { ...patch, ...pending.current }; // keep for the next try
     setSave({ kind: "error", message: res.error });
     return false;
-  }, []);
+  }, [editing]);
+
+  const dirty = useRef(false);
 
   const update = <K extends keyof ApplicationDraft>(key: K, value: ApplicationDraft[K]) => {
     setDraft((d) => ({ ...d, [key]: value }));
+    if (editing) {
+      dirty.current = true;
+      return;
+    }
     pending.current = { ...pending.current, [key]: value };
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(flush, 700);
@@ -98,6 +119,10 @@ export function ApplicationForm({
   // Don't lose the last few keystrokes when leaving the page.
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
+      if (dirty.current) {
+        e.preventDefault(); // unsaved changes in edit mode
+        return;
+      }
       if (Object.keys(pending.current).length > 0) {
         flush();
         e.preventDefault();
@@ -107,8 +132,12 @@ export function ApplicationForm({
     return () => window.removeEventListener("beforeunload", warn);
   }, [flush]);
 
-  const missing = useMemo(() => missingFields(draft, refTypes), [draft, refTypes]);
-  const sections = sectionProgress(missing);
+  // In edit mode only the answers on the form count (as in update_my_submitted_application).
+  const missing = useMemo(
+    () => missingFields(draft, refTypes).filter((k) => !editing || !(k.startsWith("reference_") || k.endsWith("_signature"))),
+    [draft, refTypes, editing],
+  );
+  const sections = sectionProgress(missing).filter((s) => !editing || EDIT_SECTIONS.includes(s.id));
   const done = sections.filter((s) => s.complete).length;
   const miss = (key: string) => showMissing && missing.includes(key);
 
@@ -127,11 +156,16 @@ export function ApplicationForm({
       setSubmitting(false);
       return;
     }
-    const res = await submitApplication();
+    const res = editing ? await updateSubmittedApplication(draft) : await submitApplication();
     if (!res.ok) {
       setSubmitting(false);
       setSubmitError(res.error);
       if ("missing" in res) setShowMissing(true);
+      return;
+    }
+    if (editing) {
+      dirty.current = false;
+      router.push(`${doneHref}${doneHref.includes("?") ? "&" : "?"}saved=1`);
       return;
     }
     // The page re-renders as "submitted": journey bar, where things stand, and a summary.
@@ -158,18 +192,27 @@ export function ApplicationForm({
             ))}
           </ol>
           <div className="mt-3 space-y-0.5 border-t px-2 pt-3 text-xs text-muted-foreground">
-            <p className="text-foreground">
-              {done} of {SECTIONS.length} sections complete
-            </p>
-            <p aria-live="polite">
-              <SaveStatus state={save} />
-            </p>
+            {editing ? (
+              <p>Changes are saved when you press Save changes.</p>
+            ) : (
+              <>
+                <p className="text-foreground">
+                  {done} of {SECTIONS.length} sections complete
+                </p>
+                <p aria-live="polite">
+                  <SaveStatus state={save} />
+                </p>
+              </>
+            )}
           </div>
         </div>
       </nav>
 
       <div className="min-w-0">
         <Section id="about">
+          <div className="mb-6">
+            <HeadshotPicker joeyId={headshot.joeyId} initial={headshot.current} />
+          </div>
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="First name" missing={miss("first_name")}>
               {(id, d) => (
@@ -268,52 +311,65 @@ export function ApplicationForm({
           </div>
         </Section>
 
-        <Section
-          id="references"
-          intro="We'll need to talk to someone from your school, someone you have lived with, and someone you have worked for. You can come back to this step later, but adding names, how you know them, and contact info now helps move you more quickly to matching."
-        >
-          <ReferencesEditor initial={references} editable onChange={(refs) => setRefTypes(refs.map((r) => r.reference_type))} showMissing={showMissing} />
-        </Section>
+        {!editing && (
+          <>
+            <Section
+              id="references"
+              intro="We'll need to talk to someone from your school, someone you have lived with, and someone you have worked for. You can come back to this step later, but adding names, how you know them, and contact info now helps move you more quickly to matching."
+            >
+              <ReferencesEditor initial={references} editable onChange={(refs) => setRefTypes(refs.map((r) => r.reference_type))} showMissing={showMissing} />
+            </Section>
 
-        <Section
-          id="acknowledgements"
-          intro="Before we can run your background check, please read and sign each of these. Each opens on its own page."
-        >
-          <DisclosureSigner
-            printedName={[draft.first_name, draft.last_name].filter(Boolean).join(" ")}
-            signatures={{
-              bg: { signature: draft.bg_disclosure_signature, signedAt: signedAt.bg },
-              ca: {
-                signature: draft.ca_disclosure_signature,
-                signedAt: signedAt.ca,
-                copyRequested: draft.ca_report_copy_requested,
-              },
-              conduct: { signature: draft.conduct_signature, signedAt: signedAt.conduct },
-            }}
-            onSign={signDisclosure}
-            missing={{
-              bg: miss("bg_disclosure_signature"),
-              ca: miss("ca_disclosure_signature"),
-              conduct: miss("conduct_signature"),
-            }}
-          />
-        </Section>
+            <Section
+              id="acknowledgements"
+              intro="Before we can run your background check, please read and sign each of these. Each opens on its own page."
+            >
+              <DisclosureSigner
+                printedName={[draft.first_name, draft.last_name].filter(Boolean).join(" ")}
+                signatures={{
+                  bg: { signature: draft.bg_disclosure_signature, signedAt: signedAt.bg },
+                  ca: {
+                    signature: draft.ca_disclosure_signature,
+                    signedAt: signedAt.ca,
+                    copyRequested: draft.ca_report_copy_requested,
+                  },
+                  conduct: { signature: draft.conduct_signature, signedAt: signedAt.conduct },
+                }}
+                onSign={signDisclosure}
+                missing={{
+                  bg: miss("bg_disclosure_signature"),
+                  ca: miss("ca_disclosure_signature"),
+                  conduct: miss("conduct_signature"),
+                }}
+              />
+            </Section>
+          </>
+        )}
 
         {/* Submit bar */}
         <div className="sticky bottom-0 border-t bg-background/95 px-6 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {/* On wide screens the side nav shows these instead; this div still pushes the controls right. */}
             <div className="min-w-0 flex-1 text-sm">
-              <p className="lg:hidden">
-                {done} of {SECTIONS.length} sections complete
-              </p>
-              <p className="text-xs text-muted-foreground lg:hidden" aria-live="polite">
-                <SaveStatus state={save} />
-              </p>
+              {!editing && (
+                <>
+                  <p className="lg:hidden">
+                    {done} of {SECTIONS.length} sections complete
+                  </p>
+                  <p className="text-xs text-muted-foreground lg:hidden" aria-live="polite">
+                    <SaveStatus state={save} />
+                  </p>
+                </>
+              )}
             </div>
             <NewsToggle checked={Boolean(draft.news_opt_in)} onChange={(v) => update("news_opt_in", v)} />
+            {editing && (
+              <Button asChild type="button" variant="ghost">
+                <Link href={doneHref}>Cancel</Link>
+              </Button>
+            )}
             <Button type="button" onClick={submit} disabled={submitting}>
-              {submitting ? "Submitting…" : "Submit application"}
+              {editing ? (submitting ? "Saving…" : "Save changes") : submitting ? "Submitting…" : "Submit application"}
             </Button>
           </div>
           {(submitError || (showMissing && missing.length > 0)) && (
@@ -331,6 +387,9 @@ export function ApplicationForm({
     </div>
   );
 }
+
+/** The sections a submitted application's Edit shows. */
+const EDIT_SECTIONS: SectionId[] = ["about", "preferences", "story"];
 
 function Section({ id, intro, children }: { id: SectionId; intro?: string; children: React.ReactNode }) {
   const index = SECTIONS.findIndex((s) => s.id === id);
