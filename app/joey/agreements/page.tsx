@@ -6,7 +6,7 @@ import { JourneyBar } from "@/components/application/journey-bar";
 import { StageStatus, journeySteps, withStepLinks } from "@/components/application/journey";
 import { JoeyPastStep, type StepParams } from "@/components/application/joey-step-view";
 import { listMyAgreements } from "@/lib/agreements/queries";
-import { PRE_MOVE_IN_STAGES, getApplicationBundle, isMatched } from "@/lib/joey/queries";
+import { PRE_MOVE_IN_STAGES, getApplicationBundle } from "@/lib/joey/queries";
 import { DISCLOSURES } from "@/lib/joey/disclosures";
 
 export default function JoeyAgreementsPage({ searchParams }: { searchParams: Promise<StepParams> }) {
@@ -26,14 +26,10 @@ const day = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : null;
 
 async function Content({ searchParams }: { searchParams: Promise<StepParams> }) {
-  const [agreements, bundle, matched, params] = await Promise.all([
-    listMyAgreements(),
-    getApplicationBundle(),
-    isMatched(),
-    searchParams,
-  ]);
+  const [agreements, bundle, params] = await Promise.all([listMyAgreements(), getApplicationBundle(), searchParams]);
   const { application: a, stages, events, currentStage } = bundle;
-  const showJourney = !matched || PRE_MOVE_IN_STAGES.includes(currentStage.key);
+  // Joeys reach this page once matched; until move-in the journey shows here too.
+  const showJourney = PRE_MOVE_IN_STAGES.includes(currentStage.key);
   const { steps, viewing } = withStepLinks(journeySteps(stages, events, currentStage), BASE, params.step);
 
   // An earlier step picked in the bar.

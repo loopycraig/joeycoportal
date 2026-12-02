@@ -1,10 +1,9 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
 import { getProfile } from "@/lib/profile";
 import { syncOnVisit } from "@/lib/clarify/sync";
-import { AGREEMENT_STAGES, getApplicationBundle } from "@/lib/joey/queries";
+import { getApplicationBundle } from "@/lib/joey/queries";
 import { EDITABLE_FIELDS, type ApplicationDraft } from "@/lib/joey/application";
-import { PageHeader, SectionHeader } from "@/components/app-shell";
+import { SectionHeader } from "@/components/app-shell";
 import { ApplicationForm } from "@/components/application/application-form";
 import { JourneyBar } from "@/components/application/journey-bar";
 import { StageStatus, journeySteps, withStepLinks } from "@/components/application/journey";
@@ -17,12 +16,12 @@ const BASE = "/joey/application";
 
 // The one onboarding page: the whole journey across the top. Steps reached so far are links, and
 // below is the step picked: the application form (draft), where things stand (the current step,
-// with the application while that's still Getting Started), or an earlier step (?step=).
+// with the application while that's still the Application step), or an earlier step (?step=).
 export default function JoeyApplicationPage({ searchParams }: { searchParams: Promise<StepParams> }) {
   return (
     <>
-      {/* Pinned, with the journey bar right under it (the bar sticks at top-12). */}
-      <PageHeader title="My Application" className="sticky top-0 z-30 bg-background" />
+      {/* No header row: the journey bar is pinned at the top instead. */}
+      <h1 className="sr-only">Getting Started</h1>
       <Suspense>
         <ApplicationContent searchParams={searchParams} />
       </Suspense>
@@ -34,10 +33,8 @@ async function ApplicationContent({ searchParams }: { searchParams: Promise<Step
   const [profile, params] = await Promise.all([getProfile(), searchParams]);
   await syncOnVisit(profile.id);
   const { application, references, stages, events, currentStage } = await getApplicationBundle();
-  // From Match Ready on, the application lives in Agreements.
-  if (application.status === "submitted" && AGREEMENT_STAGES.includes(currentStage.key)) redirect("/joey/agreements");
   const { steps, viewing } = withStepLinks(journeySteps(stages, events, currentStage), BASE, params.step);
-  const bar = <JourneyBar steps={steps} />;
+  const bar = <JourneyBar steps={steps} underHeader={false} />;
 
   if (application.status === "submitted") {
     if (viewing) {
@@ -48,7 +45,7 @@ async function ApplicationContent({ searchParams }: { searchParams: Promise<Step
         </>
       );
     }
-    // Still at Getting Started: the application belongs with where things stand.
+    // Still at the Application step: the application belongs with where things stand.
     const atGettingStarted = steps[0].selected;
     if (atGettingStarted && params.edit === "1") {
       return (

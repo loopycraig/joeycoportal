@@ -80,13 +80,12 @@ export async function getCandidateJoeys(email: string): Promise<{ joeys: Clarify
   }
 }
 
-export type HomeArea = "bedroom" | "bathroom" | "common";
-export type HomePhoto = { id: string; area: HomeArea; path: string; url: string };
+export type HomePhoto = { id: string; path: string; url: string };
 
 /** The signed-in Host's home photos, oldest first, with signed URLs (their own folder). */
 export async function getHomePhotos(): Promise<HomePhoto[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase.from("host_home_photos").select("id, area, path").order("created_at");
+  const { data, error } = await supabase.from("host_home_photos").select("id, path").order("created_at");
   if (error) throw error;
   if (!data.length) return [];
   const signed = await supabase.storage.from("host-home-photos").createSignedUrls(data.map((p) => p.path), 60 * 60);
@@ -94,6 +93,6 @@ export async function getHomePhotos(): Promise<HomePhoto[]> {
   const urlByPath = new Map(signed.data.map((s) => [s.path, s.signedUrl]));
   return data.flatMap((p) => {
     const url = urlByPath.get(p.path);
-    return url ? [{ id: p.id, area: p.area as HomeArea, path: p.path, url }] : [];
+    return url ? [{ id: p.id, path: p.path, url }] : [];
   });
 }

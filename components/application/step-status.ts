@@ -2,7 +2,8 @@
 import type { JourneyStep } from "@/components/application/journey-bar";
 
 /** "Done · Nov 5", "Happening now", "Paused here", or the typical timing of an upcoming step. */
-export function stepStatus(s: Pick<JourneyStep, "state" | "reachedOn" | "typicalDuration">) {
+export function stepStatus(s: Pick<JourneyStep, "state" | "reachedOn" | "typicalDuration" | "statusText">) {
+  if (s.statusText) return s.statusText;
   return s.state === "done"
     ? `Done${s.reachedOn ? ` · ${s.reachedOn}` : ""}`
     : s.state === "current"

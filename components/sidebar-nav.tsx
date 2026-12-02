@@ -17,7 +17,7 @@ export function SidebarNav({ items, lockedNote }: { items: NavItem[]; lockedNote
       {items.map((item, i) => {
         if (item.locked) {
           return (
-            <div key={item.href} className="contents">
+            <div key={item.label} className="contents">
               {i === firstLocked && lockedNote && (
                 <p className="hidden px-2 pb-1 pt-4 text-xs text-muted-foreground/70 md:block">{lockedNote}</p>
               )}
@@ -36,7 +36,7 @@ export function SidebarNav({ items, lockedNote }: { items: NavItem[]; lockedNote
         const active = pathname === item.href;
         return (
           <Link
-            key={item.href}
+            key={item.label}
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(

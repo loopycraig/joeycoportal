@@ -14,9 +14,9 @@ export type StepParams = { step?: string; edit?: string; saved?: string };
 export const withParam = (href: string, param: string) => `${href}${href.includes("?") ? "&" : "?"}${param}`;
 
 /**
- * Getting Started's view: the application the Joey sent, with Edit until they're matched
+ * The Application step's view: the application the Joey sent, with Edit until they're matched
  * (?edit=1 opens the answers on the form; references and signed documents stay as they are).
- * `href` is Getting Started's own link in the bar, which Edit, Cancel and Save come back to.
+ * `href` is the Application step's own link in the bar, which Edit, Cancel and Save come back to.
  */
 export async function JoeyAnswers({ href, params }: { href: string; params: StepParams }) {
   const [profile, { application, references, currentStage }, matched] = await Promise.all([
@@ -60,7 +60,7 @@ export async function JoeyAnswers({ href, params }: { href: string; params: Step
   );
 }
 
-/** An earlier step picked in the bar: Getting Started shows the application; the rest, what they were. */
+/** An earlier step picked in the bar: the Application step shows the application; the rest, what they were. */
 export async function JoeyPastStep({
   viewing,
   answersKey,
@@ -68,7 +68,7 @@ export async function JoeyPastStep({
   params,
 }: {
   viewing: JourneyStep;
-  /** Getting Started's key (the first step). */
+  /** The Application step's key (the first step). */
   answersKey: string;
   nowHref: string;
   params: StepParams;
