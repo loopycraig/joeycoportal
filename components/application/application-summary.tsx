@@ -1,19 +1,34 @@
+import Link from "next/link";
+import { Check, Pencil } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { ReferencesEditor } from "@/components/application/references-editor";
+import { HeadshotPicker, type Headshot } from "@/components/application/headshot-picker";
 import { SECTIONS, type Application, type Reference } from "@/lib/joey/application";
 
-/** Read-only view of a submitted application. References stay editable until the reference check starts. */
+/**
+ * Read-only view of a submitted application. References stay editable until the reference check
+ * starts; the photo (optional) can always be changed.
+ */
 export function ApplicationSummary({
   application: a,
   email,
   references,
   referencesEditable,
   contactEmail,
+  headshot,
+  editHref,
+  justSaved = false,
 }: {
   application: Application;
   email: string;
   references: Reference[];
   referencesEditable: boolean;
   contactEmail: string;
+  headshot: Headshot;
+  /** Where Edit goes, while the answers can still be changed (until matched). */
+  editHref?: string;
+  /** Back from saving changes. */
+  justSaved?: boolean;
 }) {
   const list = (v: string[]) => (v.length ? v.join(", ") : null);
   const date = (iso: string | null, withTime = false) =>
@@ -64,13 +79,33 @@ export function ApplicationSummary({
 
   return (
     <div>
-      <p className="border-b px-6 py-4 text-sm text-muted-foreground">
-        Submitted {date(a.submitted_at, true)}. To change an answer, email{" "}
-        <a className="text-foreground underline underline-offset-4" href={`mailto:${contactEmail}`}>
-          {contactEmail}
-        </a>
-        .
-      </p>
+      {justSaved && (
+        <p role="status" className="flex items-center gap-2 border-b bg-emerald-500/10 px-6 py-3 text-sm">
+          <Check aria-hidden className="size-4 text-emerald-600" />
+          Your changes are saved.
+        </p>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-6 py-4 text-sm text-muted-foreground">
+        {editHref ? (
+          <>
+            <p>Submitted {date(a.submitted_at, true)}.</p>
+            <Button asChild size="sm" variant="outline">
+              <Link href={editHref}>
+                <Pencil aria-hidden />
+                Edit<span className="sr-only"> your application</span>
+              </Link>
+            </Button>
+          </>
+        ) : (
+          <p>
+            Submitted {date(a.submitted_at, true)}. To change an answer, email{" "}
+            <a className="text-foreground underline underline-offset-4" href={`mailto:${contactEmail}`}>
+              {contactEmail}
+            </a>
+            .
+          </p>
+        )}
+      </div>
       {SECTIONS.map((s) => (
         <section key={s.id} aria-labelledby={`sum-${s.id}`} className="border-b px-6 py-6">
           <h2 id={`sum-${s.id}`} className="mb-4 text-sm font-medium">
@@ -86,14 +121,21 @@ export function ApplicationSummary({
               )}
             </>
           ) : (
-            <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-[14rem_1fr]">
-              {rows[s.id].map(([label, value]) => (
-                <div key={label} className="contents">
-                  <dt className="text-muted-foreground">{label}</dt>
-                  <dd className="whitespace-pre-line">{value ?? "—"}</dd>
+            <>
+              {s.id === "about" && (
+                <div className="mb-6">
+                  <HeadshotPicker joeyId={a.joey_id} initial={headshot} />
                 </div>
-              ))}
-            </dl>
+              )}
+              <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-[14rem_1fr]">
+                {rows[s.id].map(([label, value]) => (
+                  <div key={label} className="contents">
+                    <dt className="text-muted-foreground">{label}</dt>
+                    <dd className="whitespace-pre-line">{value ?? "—"}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
           )}
         </section>
       ))}

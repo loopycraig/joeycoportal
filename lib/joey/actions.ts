@@ -180,3 +180,41 @@ async function pushToClarify(uid: string) {
     console.error("[clarify] push after action failed", uid, e);
   }
 }
+
+/** The answers a Joey can change after submitting: everything on the form but the signatures. */
+const ANSWER_FIELDS = EDITABLE_FIELDS.filter(
+  (k) => !/signature|_version$|ca_report_copy_requested/.test(k),
+);
+
+/**
+ * Saves changed answers on a submitted application (all at once, no autosave), then sends them to
+ * Clarify. Not once matched. If something required was left blank, nothing is saved.
+ */
+export async function updateSubmittedApplication(
+  answers: ApplicationDraft,
+): Promise<Result | { ok: false; error: string; missing: string[] }> {
+  const payload = Object.fromEntries(ANSWER_FIELDS.map((k) => [k, answers[k]]));
+  const supabase = await createClient();
+  const uid = await currentUserId(supabase);
+
+  const { error } = await supabase.rpc("update_my_submitted_application", { p: payload });
+  if (error) {
+    if (error.message.startsWith("missing:")) {
+      return { ok: false, error: "A few things still need answers.", missing: error.message.slice(8).split(",") };
+    }
+    if (error.message.startsWith("locked:")) {
+      return { ok: false, error: "Your application can't be changed now that you're matched. Email us if something's changed." };
+    }
+    return { ok: false, error: "Couldn't save your changes. Check your connection and try again." };
+  }
+
+  if (clarifyConfigured()) {
+    try {
+      await pushApplication(createAdminClient(), uid);
+    } catch (e) {
+      console.error("[clarify] push after application edit failed", uid, e);
+    }
+  }
+  revalidatePath("/joey", "layout");
+  return { ok: true };
+}

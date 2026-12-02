@@ -9,6 +9,7 @@ export function AppShell({
   portalName,
   nav,
   lockedNote,
+  action,
   children,
 }: {
   profile: Profile;
@@ -16,6 +17,8 @@ export function AppShell({
   nav: NavItem[];
   /** Explains why some nav items are locked. */
   lockedNote?: string;
+  /** Always in reach: above the account menu on desktop, under the nav on phones. */
+  action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const displayName = profile.full_name || profile.email;
@@ -40,8 +43,11 @@ export function AppShell({
 
         <SidebarNav items={nav} lockedNote={lockedNote} />
 
-        <div className="mt-auto hidden border-t p-2 md:block">
-          <AccountMenu name={displayName} email={profile.email} />
+        <div className={`mt-auto space-y-2 px-2 pb-2 md:border-t md:pt-2 ${action ? "" : "hidden md:block"}`}>
+          {action}
+          <div className="hidden md:block">
+            <AccountMenu name={displayName} email={profile.email} />
+          </div>
         </div>
       </aside>
 

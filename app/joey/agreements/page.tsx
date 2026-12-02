@@ -3,28 +3,48 @@ import { PageHeader } from "@/components/page-parts";
 import { AgreementList, type ListItem } from "@/components/agreements/agreement-list";
 import { toListItem } from "@/components/agreements/agreement-view";
 import { JourneyBar } from "@/components/application/journey-bar";
-import { StageStatus, journeySteps } from "@/components/application/journey";
+import { StageStatus, journeySteps, withStepLinks } from "@/components/application/journey";
+import { JoeyPastStep, type StepParams } from "@/components/application/joey-step-view";
 import { listMyAgreements } from "@/lib/agreements/queries";
 import { PRE_MOVE_IN_STAGES, getApplicationBundle, isMatched } from "@/lib/joey/queries";
 import { DISCLOSURES } from "@/lib/joey/disclosures";
 
-export default function JoeyAgreementsPage() {
+export default function JoeyAgreementsPage({ searchParams }: { searchParams: Promise<StepParams> }) {
   return (
     <>
       <PageHeader title="Agreements" className="sticky top-0 z-30 bg-background" />
       <Suspense>
-        <Content />
+        <Content searchParams={searchParams} />
       </Suspense>
     </>
   );
 }
 
+const BASE = "/joey/agreements";
+
 const day = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : null;
 
-async function Content() {
-  const [agreements, bundle, matched] = await Promise.all([listMyAgreements(), getApplicationBundle(), isMatched()]);
+async function Content({ searchParams }: { searchParams: Promise<StepParams> }) {
+  const [agreements, bundle, matched, params] = await Promise.all([
+    listMyAgreements(),
+    getApplicationBundle(),
+    isMatched(),
+    searchParams,
+  ]);
   const { application: a, stages, events, currentStage } = bundle;
+  const showJourney = !matched || PRE_MOVE_IN_STAGES.includes(currentStage.key);
+  const { steps, viewing } = withStepLinks(journeySteps(stages, events, currentStage), BASE, params.step);
+
+  // An earlier step picked in the bar.
+  if (showJourney && viewing) {
+    return (
+      <>
+        <JourneyBar steps={steps} />
+        <JoeyPastStep viewing={viewing} answersKey={steps[0].key} nowHref={BASE} params={params} />
+      </>
+    );
+  }
 
   // What the Joey signed while applying, kept here with everything else they've signed.
   const signedAt = { bg: a.bg_disclosure_signed_at, ca: a.ca_disclosure_signed_at, conduct: a.conduct_signed_at };
@@ -60,9 +80,9 @@ async function Content() {
       <p className="border-b px-4 py-3 text-sm text-muted-foreground sm:px-6">
         Review and sign agreements here. Some are between you and JoeyCo, others between you and your Host.
       </p>
-      {(!matched || PRE_MOVE_IN_STAGES.includes(currentStage.key)) && (
+      {showJourney && (
         <>
-          <JourneyBar steps={journeySteps(stages, events, currentStage)} />
+          <JourneyBar steps={steps} />
           <StageStatus stages={stages} currentStage={currentStage} />
         </>
       )}

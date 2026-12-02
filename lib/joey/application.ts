@@ -38,6 +38,8 @@ export type Application = {
   submitted_at: string | null;
   stage_key: string;
   stage_changed_at: string;
+  /** Optional photo in the joey-headshots bucket. Set through set_my_headshot(), not autosave. */
+  headshot_path: string | null;
 };
 
 export type Reference = {
@@ -116,7 +118,7 @@ export type EditableField = (typeof EDITABLE_FIELDS)[number];
 export type ApplicationDraft = Pick<Application, EditableField>;
 
 export const APPLICATION_SELECT =
-  "joey_id, first_name, last_name, phone, date_of_birth, work_authorized, work_auth_explanation, school_degree, host_preference, preferred_cities, move_in_timing, move_in_date, services, why_joey, heard_about, conduct_signature, conduct_version, conduct_signed_at, news_opt_in, bg_disclosure_signature, bg_disclosure_version, bg_disclosure_signed_at, ca_disclosure_signature, ca_disclosure_version, ca_disclosure_signed_at, ca_report_copy_requested, status, submitted_at, stage_key, stage_changed_at";
+  "joey_id, first_name, last_name, phone, date_of_birth, work_authorized, work_auth_explanation, school_degree, host_preference, preferred_cities, move_in_timing, move_in_date, services, why_joey, heard_about, conduct_signature, conduct_version, conduct_signed_at, news_opt_in, bg_disclosure_signature, bg_disclosure_version, bg_disclosure_signed_at, ca_disclosure_signature, ca_disclosure_version, ca_disclosure_signed_at, ca_report_copy_requested, status, submitted_at, stage_key, stage_changed_at, headshot_path";
 
 // ─────────────────────────────────────────────
 // Answer choices

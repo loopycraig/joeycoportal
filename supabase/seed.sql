@@ -5,6 +5,8 @@
 --   jamie@joeyco.test         Joey, matched (full portal; Agreements with the Host)
 --   riley@joeyco.test         Joey at Match Ready, not matched (Agreements replaces the application)
 --   sam@joeyco.test           Joey with a blank draft application
+--   lee@joeyco.test           Host, not matched, at Finding Your Joey, with made-up candidate
+--                             Joeys from lib/host/sample-joeys.ts (not Clarify)
 
 create or replace function pg_temp.test_user(p_id uuid, p_email text, p_name text, p_role public.user_role)
 returns void language plpgsql as $$
@@ -31,18 +33,19 @@ select pg_temp.test_user('00000000-0000-4000-a000-000000000001', 'host@joeyco.te
 select pg_temp.test_user('00000000-0000-4000-a000-000000000002', 'jamie@joeyco.test', 'Jamie Joey', 'joey');
 select pg_temp.test_user('00000000-0000-4000-a000-000000000003', 'riley@joeyco.test', 'Riley Ready', 'joey');
 select pg_temp.test_user('00000000-0000-4000-a000-000000000004', 'sam@joeyco.test', 'Sam Starter', 'joey');
+select pg_temp.test_user('00000000-0000-4000-a000-000000000005', 'lee@joeyco.test', 'Lee Searching', 'host');
 
 -- Submitted applications for Jamie (matched) and Riley (Match Ready), with every acknowledgement signed.
 insert into public.joey_applications (
   joey_id, first_name, last_name, phone, date_of_birth, work_authorized, school_degree, host_preference,
-  preferred_cities, move_in_timing, services, why_joey, heard_about, news_opt_in,
+  preferred_cities, move_in_timing, move_in_date, services, why_joey, heard_about, news_opt_in,
   conduct_signature, conduct_version, conduct_signed_at,
   bg_disclosure_signature, bg_disclosure_version, bg_disclosure_signed_at,
   ca_disclosure_signature, ca_disclosure_version, ca_disclosure_signed_at, ca_report_copy_requested,
   status, submitted_at, stage_key, stage_changed_at
 )
 select id, first, last, '(415) 555-0100', '2002-04-12', 'Yes', 'UC Berkeley, BA Public Health (2026)', 'Both',
-  array['Berkeley', 'Oakland'], 'As soon as possible', array['Light Housekeeping', 'Groceries, Meal Prep & Dishes', 'Errands & Returns'],
+  array['Berkeley', 'Oakland'], 'As soon as possible', current_date + 60, array['Light Housekeeping', 'Groceries, Meal Prep & Dishes', 'Errands & Returns'],
   'I grew up helping my grandparents and want to keep doing that while I study.', 'My school', false,
   first || ' ' || last, 'conduct-2026-11', now() - interval '20 days',
   first || ' ' || last, 'federal-2026-11', now() - interval '20 days',
@@ -80,3 +83,18 @@ values ('00000000-0000-4000-b000-000000000001', '00000000-0000-4000-a000-0000000
 insert into public.match_terms (match_id, effective_date, hourly_rate_cents, monthly_rent_cents, status, note, proposed_by, proposed_at, responded_by, responded_at)
 values ('00000000-0000-4000-b000-000000000001', current_date - 2, 2500, 90000, 'accepted', 'Seed terms',
         '00000000-0000-4000-a000-000000000001', now() - interval '2 days', '00000000-0000-4000-a000-000000000002', now() - interval '2 days');
+
+-- Lee applied as a Host and JoeyCo is finding their Joey (Search in Clarify). No clarify_host_id,
+-- so visits don't read a stage from Clarify and Lee stays here.
+insert into public.host_applications (
+  host_id, full_name, zip_code, phone, help_types, weekly_hours, amenities,
+  status, submitted_at, stage_key, stage_changed_at
+) values (
+  '00000000-0000-4000-a000-000000000005', 'Lee Searching', '94705', '(415) 555-0123',
+  array['Household tasks', 'Driving'], '5–10 hours', array['Private bedroom', 'Bathroom access', 'Kitchen access', 'WiFi'],
+  'submitted', now() - interval '14 days', 'search', now() - interval '3 days'
+);
+
+insert into public.host_application_stage_events (host_id, stage_key, occurred_at, source)
+select '00000000-0000-4000-a000-000000000005', s, now() - (d || ' days')::interval, src
+from (values ('draft', 15, 'portal'), ('in_review', 14, 'portal'), ('discovery', 10, 'clarify'), ('search', 3, 'clarify')) as e(s, d, src);

@@ -10,6 +10,7 @@
 // Intake and Refunded aren't shown.
 
 import { clarifyConfigured, getRecord, listResources, readSelect, type ClarifyRecord } from "@/lib/clarify/client";
+import { headshotsByClarifyId } from "@/lib/joey/headshots";
 
 const STAGES = { proposed: "Search", pending: "Contracting", active: "Matched", completed: "Completed" } as const;
 export type ClarifyTab = keyof typeof STAGES;
@@ -27,6 +28,8 @@ export type ClarifyJoey = {
   hostPreference: string | null;
   livingArrangement: string | null;
   moveIn: string | null;
+  /** Signed URL of the headshot they added to their portal application (not from Clarify). */
+  photoUrl: string | null;
 };
 
 /** A Joey picked for one of the Host's Matches (Contracting, Matched or Completed). */
@@ -77,6 +80,7 @@ function toJoey(r: ClarifyRecord): ClarifyJoey {
     hostPreference: readSelect(a.host_preference),
     livingArrangement: readSelect(a.living_arrangement),
     moveIn: readSelect(a.move_in_timeline),
+    photoUrl: null,
   };
 }
 
@@ -179,13 +183,19 @@ export async function getClarifyMatches(hostEmail: string): Promise<ClarifyMatch
     });
   };
 
-  return {
-    configured: true,
+  const result = {
+    configured: true as const,
     proposed,
     pending: picked(STAGES.pending),
     active: picked(STAGES.active),
     completed: picked(STAGES.completed),
   };
+
+  // Headshots from the Joeys' portal applications, for the Joeys on this Host's Matches only.
+  const joeys = allJoeys(result);
+  const photos = await headshotsByClarifyId([...new Set(joeys.map((j) => j.id))]);
+  for (const j of joeys) j.photoUrl = photos.get(j.id) ?? null;
+  return result;
 }
 
 /** Every Joey on the Host's Matches, for opening one profile. */

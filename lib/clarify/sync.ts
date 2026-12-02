@@ -6,6 +6,8 @@ import {
   clarifyConfigured,
   createRecord,
   deleteRecord,
+  isTestEmail,
+  TEST_ACCOUNT_SKIP,
   getRecord,
   listResources,
   listUpdatedAfter,
@@ -71,6 +73,7 @@ export async function pushSignUp(admin: Admin, joeyId: string): Promise<{ ok: bo
     if (profErr) throw profErr;
     if (profile.role !== "joey") return { ok: false, error: "Not a Joey" };
     if (app.clarify_joey_id) return { ok: true };
+    if (isTestEmail(profile.email)) return { ok: false, error: TEST_ACCOUNT_SKIP };
 
     const name = profile.full_name?.trim()
       ? splitName(profile.full_name)
@@ -148,6 +151,7 @@ export async function pushApplication(admin: Admin, joeyId: string): Promise<{ o
     if (profErr) throw profErr;
     if (refErr) throw refErr;
     if (app.status !== "submitted") return { ok: false, error: "Application isn't submitted" };
+    if (isTestEmail(profile.email)) return { ok: false, error: TEST_ACCOUNT_SKIP };
 
     // 1. Person (matched on email, like the Tally handler)
     const person = await upsertPersonByEmail(

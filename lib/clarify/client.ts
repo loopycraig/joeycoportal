@@ -21,6 +21,15 @@ function env() {
   return { key, workspace };
 }
 
+/**
+ * Local seed accounts (supabase/seed.sql) use .test addresses, a domain reserved so it can never be
+ * real. They're never sent to Clarify, since `npm run dev` talks to the real workspace.
+ */
+export const TEST_ACCOUNT_SKIP = "Test account (.test email), not sent to Clarify";
+export function isTestEmail(email: string | null | undefined) {
+  return /\.test$/i.test((email ?? "").trim());
+}
+
 export function clarifyConfigured() {
   return Boolean(process.env.CLARIFY_API_KEY && process.env.CLARIFY_WORKSPACE);
 }

@@ -61,7 +61,7 @@ async function View({ params }: { params: Promise<{ id: string }> }) {
       <Header title={joey.name} />
       <div className="grid max-w-2xl gap-6 px-4 py-6 text-sm sm:px-6">
         <div className="flex items-center gap-4">
-          <JoeyAvatar name={joey.name} className="size-14 text-base" />
+          <JoeyAvatar name={joey.name} photoUrl={joey.photoUrl} className="size-14 text-base" />
           <div>
             <p className="text-base font-medium">{joey.name}</p>
             <p className="text-muted-foreground">{proposed ? "Proposed by the JoeyCo team" : "Your Joey"}</p>
