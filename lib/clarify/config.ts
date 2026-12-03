@@ -98,8 +98,14 @@ export const HOST = {
   amenities: "amenities", // multi-select
 } as const;
 
-/** Written when a Host submits, as the Tally handler does. Only on a new record. */
+/**
+ * Written when a Host submits, as the Tally handler does: on a new record, or on one still at
+ * HOST_LEAD_STAGE. Once the team has moved the stage anywhere else, it's theirs.
+ */
 export const HOST_INITIAL_STAGE = "Assignment";
+
+/** Where Meta lead ad Hosts start (joeyco repo, api/meta-leadgen.js), before they've applied. */
+export const HOST_LEAD_STAGE = "Lead";
 
 /** Written when someone picks Joey in the portal: their Joey record starts at Sign Up. */
 export const SIGN_UP_VALUES = {

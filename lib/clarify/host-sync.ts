@@ -4,13 +4,14 @@
 //   Clarify → portal: the c_host stage, read when the Host opens their page and polled by the cron.
 //
 // Hosts who filled in the Tally form before signing up already have a c_host record. That record is
-// found by email and updated instead of making a second one, and its stage is left alone.
+// found by email and updated instead of making a second one, and its stage is left alone, except that
+// a Meta lead ad Host still at Lead moves to Assignment.
 //
 // All functions here take the service-role client (lib/supabase/admin.ts).
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { HOST, HOST_INITIAL_STAGE } from "@/lib/clarify/config";
+import { HOST, HOST_INITIAL_STAGE, HOST_LEAD_STAGE } from "@/lib/clarify/config";
 import { emailsOf } from "@/lib/clarify/matches";
 import {
   clarifyConfigured,
@@ -105,8 +106,11 @@ export async function pushHostApplication(admin: Admin, hostId: string): Promise
 
     let recordId = (app.clarify_host_id as string | null) ?? (await findHostRecord(profile.email));
     if (recordId) {
-      // Already in Clarify: answers are updated; the stage is the team's.
-      await updateRecord(HOST.object, recordId, attributes);
+      // Already in Clarify: answers are updated. A Meta lead still at Lead moves to Assignment, like a
+      // new application; any other stage is the team's and stays as it is.
+      const current = readSelect((await getRecord(HOST.object, recordId)).attributes[HOST.stage]);
+      const promote = current === HOST_LEAD_STAGE ? { [HOST.stage]: HOST_INITIAL_STAGE } : {};
+      await updateRecord(HOST.object, recordId, { ...attributes, ...promote });
     } else {
       const created = await createRecord(
         HOST.object,
