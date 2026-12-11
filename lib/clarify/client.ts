@@ -89,13 +89,24 @@ export async function createRecord(
 }
 
 /** Partial update: only the attributes given are changed. */
+/** Updates a record's fields. `links` adds links to other records (existing links stay), as createRecord does. */
 export async function updateRecord(
   object: string,
   id: string,
   attributes: Record<string, unknown>,
+  links: RelationshipLink[] = [],
 ): Promise<ClarifyRecord> {
   const res = await request<{ data: ClarifyRecord }>("PATCH", `/objects/${object}/records/${encodeURIComponent(id)}`, {
     data: { type: object, id, attributes },
+    ...(links.length
+      ? {
+          relationships: links.map((l) => ({
+            relationshipFieldName: l.field,
+            operation: "link",
+            targets: [{ entity: l.entity, _id: l.id }],
+          })),
+        }
+      : {}),
   });
   return res.data;
 }

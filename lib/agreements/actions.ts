@@ -13,6 +13,7 @@ import { SCHEDULE_LABELS, formatShort, type PayScheduleKind } from "@/lib/timesh
 import { cleanFields, missingFields, renderAgreement } from "@/lib/agreements/render";
 import { isNotice, sanitizeFields, todayPacific } from "@/lib/agreements/fields";
 import { hashRendered } from "@/lib/agreements/hash";
+import { pushHostServicesSigned } from "@/lib/clarify/host-sync";
 import type { AgreementKind, Fields, Prefill, Template } from "@/lib/agreements/types";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -309,6 +310,7 @@ export async function signHostServices(id: string, input: Record<string, unknown
     p_ua: ua,
   });
   if (error) return fail(error, "Couldn't save your signature. Try again.");
+  await pushHostServicesSigned(uid);
   refresh();
   return { ok: true };
 }

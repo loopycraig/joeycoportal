@@ -1,11 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { clarifyConfigured } from "@/lib/clarify/client";
-import { pushHostApplication } from "@/lib/clarify/host-sync";
+import { pushHostApplication, pushHostScreening } from "@/lib/clarify/host-sync";
+import { HOUSEHOLD_QUESTIONS, healthComplete, type HealthAnswers } from "@/lib/host/health";
 import { HOST_EDITABLE_FIELDS, type HostApplicationDraft } from "@/lib/host/application";
+import { HOST_CONDUCT } from "@/lib/host/conduct-text";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -99,5 +102,146 @@ export async function updateSubmittedHostApplication(
     }
   }
   revalidatePath("/host", "layout");
+  return { ok: true };
+}
+
+/** The Host signs the JoeyCo Code of Conduct (once; signing again changes nothing). */
+export async function signHostConduct(input: { signature: string; version: string }): Promise<boolean> {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return false;
+  const signature = input.signature.trim();
+  if (signature.length < 2 || input.version !== HOST_CONDUCT.version) return false;
+  const h = await headers();
+  const admin = createAdminClient();
+  const { data: profile } = await admin.from("profiles").select("role").eq("id", data.user.id).single();
+  if (profile?.role !== "host") return false;
+  const { error } = await admin.from("host_acknowledgements").upsert(
+    {
+      host_id: data.user.id,
+      conduct_signature: signature,
+      conduct_version: input.version,
+      conduct_ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null,
+      conduct_ua: h.get("user-agent"),
+    },
+    { onConflict: "host_id", ignoreDuplicates: true },
+  );
+  if (error) {
+    console.error("[host] Code of Conduct signature failed", error.message);
+    return false;
+  }
+  revalidatePath("/host", "layout");
+  return true;
+}
+
+// ─────────────────────────────────────────────
+// Host Screening: household, health questionnaire, references
+// ─────────────────────────────────────────────
+
+const clean = (v: string | null | undefined) => (v ?? "").trim() || null;
+const validEmail = (v: string | null) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+
+export type PersonInput = { full_name: string; relationship: string; email: string; phone: string };
+
+function checkPerson(p: PersonInput, needsContact: boolean): string | null {
+  if (!clean(p.full_name)) return "Please add their name.";
+  if (!clean(p.relationship)) return "Please say how you know them.";
+  if (!validEmail(clean(p.email))) return "That email address doesn't look right.";
+  if (needsContact && !clean(p.email) && (clean(p.phone) ?? "").replace(/\D/g, "").length < 10)
+    return "Please add an email or a phone number so we can reach them.";
+  return null;
+}
+
+async function afterScreeningChange(uid: string) {
+  revalidatePath("/host/application", "layout");
+  if (clarifyConfigured()) await pushHostScreening(uid);
+}
+
+/** Adds an adult who lives in the Host's home. */
+export async function addHouseholdMember(input: PersonInput): Promise<Result<{ id: string }>> {
+  const supabase = await createClient();
+  const uid = await currentUserId(supabase);
+  const problem = checkPerson(input, false);
+  if (problem) return { ok: false, error: problem };
+  const { data, error } = await supabase
+    .from("host_household_members")
+    .insert({
+      host_id: uid,
+      full_name: clean(input.full_name),
+      relationship: clean(input.relationship),
+      email: clean(input.email),
+      phone: clean(input.phone),
+    })
+    .select("id")
+    .single();
+  if (error) return { ok: false, error: "Couldn't save that. Please try again." };
+  await afterScreeningChange(uid);
+  return { ok: true, id: data.id };
+}
+
+export async function removeHouseholdMember(id: string): Promise<Result> {
+  const supabase = await createClient();
+  const uid = await currentUserId(supabase);
+  const { error } = await supabase.from("host_household_members").delete().eq("id", id);
+  if (error) return { ok: false, error: "Couldn't remove them. Please try again." };
+  await afterScreeningChange(uid);
+  return { ok: true };
+}
+
+/** Saves health answers for the Host (memberId null) or a household member. `finished` on the last question. */
+export async function saveHealthAnswers(memberId: string | null, answers: HealthAnswers, finished: boolean): Promise<Result> {
+  const supabase = await createClient();
+  const uid = await currentUserId(supabase);
+  const complete = finished && healthComplete(answers);
+  const { error } = await supabase.from("host_health_answers").upsert(
+    { host_id: uid, member_id: memberId, answers, completed_at: complete ? new Date().toISOString() : null },
+    { onConflict: "host_id,member_id" },
+  );
+  if (error) {
+    console.error("[host] health answers failed", error.message);
+    return { ok: false, error: "Couldn't save your answers. Check your connection and try again." };
+  }
+  if (finished) await afterScreeningChange(uid);
+  return { ok: true };
+}
+
+/** The household-wide questions at the end of the questionnaire. */
+export async function saveHouseholdNotes(notes: Record<string, string>): Promise<Result> {
+  const supabase = await createClient();
+  const uid = await currentUserId(supabase);
+  const keep = Object.fromEntries(HOUSEHOLD_QUESTIONS.map((q) => [q.key, (notes[q.key] ?? "").slice(0, 4000)]));
+  const { error } = await createAdminClient().from("host_applications").update({ household_notes: keep }).eq("host_id", uid);
+  if (error) return { ok: false, error: "Couldn't save that. Please try again." };
+  await afterScreeningChange(uid);
+  return { ok: true };
+}
+
+export async function addHostReference(input: PersonInput): Promise<Result<{ id: string }>> {
+  const supabase = await createClient();
+  const uid = await currentUserId(supabase);
+  const problem = checkPerson(input, true);
+  if (problem) return { ok: false, error: problem };
+  const { data, error } = await supabase
+    .from("host_references")
+    .insert({
+      host_id: uid,
+      full_name: clean(input.full_name),
+      relationship: clean(input.relationship),
+      email: clean(input.email),
+      phone: clean(input.phone),
+    })
+    .select("id")
+    .single();
+  if (error) return { ok: false, error: "Couldn't save that. Please try again." };
+  await afterScreeningChange(uid);
+  return { ok: true, id: data.id };
+}
+
+export async function removeHostReference(id: string): Promise<Result> {
+  const supabase = await createClient();
+  const uid = await currentUserId(supabase);
+  const { error } = await supabase.from("host_references").delete().eq("id", id);
+  if (error) return { ok: false, error: "Couldn't remove them. Please try again." };
+  await afterScreeningChange(uid);
   return { ok: true };
 }

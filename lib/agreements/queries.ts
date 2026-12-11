@@ -147,3 +147,16 @@ export async function activeMatchesForHost() {
 }
 
 export const personLabel = (p: Person) => p?.full_name || p?.email || "—";
+
+/** The signed-in Host's Host Services Agreement (not withdrawn), if they have one yet. */
+export const getMyHostServices = cache(async (): Promise<{ id: string; status: AgreementStatus; executed_at: string | null } | null> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("agreements")
+    .select("id, status, executed_at")
+    .eq("kind", "host_services")
+    .neq("status", "void")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data;
+});
