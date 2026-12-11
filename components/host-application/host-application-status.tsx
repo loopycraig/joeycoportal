@@ -10,10 +10,13 @@ import { CandidateJoeys } from "@/components/host-application/candidate-joeys";
 export function HostApplicationStatus({
   currentStage,
   candidates,
+  todo,
   answers,
 }: {
   currentStage: HostStage;
   candidates: { joeys: ClarifyJoey[]; note: string | null };
+  /** Something the Host needs to do now, shown first under where things stand. */
+  todo?: React.ReactNode;
   answers?: React.ReactNode;
 }) {
   const justApplied = currentStage.key === "in_review";
@@ -36,6 +39,8 @@ export function HostApplicationStatus({
           <p className="mt-3 text-xl leading-relaxed text-muted-foreground">{currentStage.host_message}</p>
         </>
       )}
+
+      {todo}
 
       <CandidateJoeys joeys={candidates.joeys} note={candidates.note} />
 

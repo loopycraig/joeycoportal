@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Download, Printer } from "lucide-react";
 import { PageHeader } from "@/components/page-parts";
+import { cn } from "@/lib/utils";
 import { Pill, type PillTone } from "@/components/status-pill";
 import { AgreementDocument } from "@/components/agreements/agreement-document";
 import { AgreementEditor } from "@/components/agreements/agreement-editor";
@@ -37,7 +38,21 @@ export function toListItem(a: AgreementSummary, viewer: Viewer): ListItem {
   };
 }
 
-export async function AgreementView({ id, viewer, profileId }: { id: string; viewer: Viewer; profileId: string }) {
+/**
+ * `back` replaces the "All agreements" link: a Host signs their Host Services Agreement from Getting
+ * Started, before they have the Agreements page.
+ */
+export async function AgreementView({
+  id,
+  viewer,
+  profileId,
+  back,
+}: {
+  id: string;
+  viewer: Viewer;
+  profileId: string;
+  back?: { href: string; label: string };
+}) {
   const [a, consent] = await Promise.all([getAgreement(id), hasEsignConsent()]);
   if (!a) notFound();
 
@@ -87,9 +102,15 @@ export async function AgreementView({ id, viewer, profileId }: { id: string; vie
         }
       />
       <div className="shrink-0 border-b px-4 py-2 sm:px-6">
-        <Link href={base} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="size-3.5" aria-hidden />
-          All agreements
+        <Link
+          href={back?.href ?? base}
+          className={cn(
+            "inline-flex items-center gap-1 text-muted-foreground hover:text-foreground",
+            back ? "text-base" : "text-xs",
+          )}
+        >
+          <ArrowLeft className={back ? "size-4" : "size-3.5"} aria-hidden />
+          {back?.label ?? "All agreements"}
         </Link>
         {a.kind !== "host_services" && (
           <span className="ml-3 text-xs text-muted-foreground">

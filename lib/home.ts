@@ -4,6 +4,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { getProfile } from "@/lib/profile";
 import { listMyAgreements } from "@/lib/agreements/queries";
+import { getMyHostConduct, hostConductItem } from "@/lib/host/conduct";
 import { toListItem } from "@/components/agreements/agreement-view";
 import { getStatements } from "@/lib/payments/queries";
 import { getPayPeriods, type PayPeriod } from "@/lib/payments/periods";
@@ -146,9 +147,10 @@ async function statementRow(role: Role, today: string): Promise<HomeRow | null> 
 
 /** Agreements: everything still pending, as the Agreements page lists it. */
 async function agreementRows(role: Role): Promise<HomeRow[]> {
-  return (await listMyAgreements())
-    .filter((a) => a.section === "pending")
-    .map((a) => toListItem(a, role))
+  const [agreements, conduct] = await Promise.all([listMyAgreements(), role === "host" ? getMyHostConduct() : null]);
+  // Hosts sign the Code of Conduct with their Joey agreements; Joeys signed theirs when applying.
+  const extra = role === "host" && !conduct ? [hostConductItem(null)] : [];
+  return [...agreements.filter((a) => a.section === "pending").map((a) => toListItem(a, role)), ...extra]
     .map((i) => ({
       key: i.key,
       label: i.title,

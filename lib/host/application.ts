@@ -123,3 +123,44 @@ export function homeIsReady(amenities: string[]) {
 
 /** Where Hosts write when they need to change a submitted answer. Same inbox as the Joeys'. */
 export { CONTACT_EMAIL } from "@/lib/joey/application";
+
+// ─────────────────────────────────────────────
+// Host Services Agreement
+// ─────────────────────────────────────────────
+
+/** The stage that starts Getting to Know You. Your Home and the HSA open once a Host reaches it. */
+export const GETTING_TO_KNOW_YOU = "discovery";
+
+/**
+ * Whether the Host can sign their Host Services Agreement: from Getting to Know You on, while their
+ * search is active (not paused or closed). The binder has it signed after Intake, before Search.
+ */
+export function hostServicesOpen(
+  application: Pick<HostApplication, "status" | "stage_key">,
+  stages: { key: string; sort_order: number; on_path: boolean }[],
+) {
+  if (application.status !== "submitted") return false;
+  const at = stages.find((s) => s.key === application.stage_key);
+  const start = stages.find((s) => s.key === GETTING_TO_KNOW_YOU);
+  return Boolean(at && start && at.on_path && at.sort_order >= start.sort_order);
+}
+
+/** What the Host pays JoeyCo, from Exhibit A of the Host Services Agreement, in plain words. */
+export const HOST_FEES = [
+  {
+    name: "Search fee: $500",
+    when: "When you sign this agreement.",
+    detail:
+      "If you decide to stop within the first year, before we've found your Joey, we refund it in full. After a year, it counts toward your match fee instead.",
+  },
+  {
+    name: "Match fee: one month's rent",
+    when: "Once, when you and your Joey sign your agreements.",
+    detail: "If your Joey's rent is $1,000 a month, the match fee is $1,000.",
+  },
+  {
+    name: "Monthly support: $299 a month",
+    when: "From the day your Joey moves in.",
+    detail: "Covers check-ins, help with payroll and paperwork, and support whenever you need it.",
+  },
+];

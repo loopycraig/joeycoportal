@@ -96,7 +96,17 @@ export const HOST = {
   helpDetails: "help_details",
   weeklyHours: "weekly_hours_needed", // single select
   amenities: "amenities", // multi-select
+  hsaSignedDate: "hsa_signed_date", // date: the Pacific date the Host signed the HSA in the portal
+  streetAddress: "street_address", // from the HSA's "Your address"
+  household: "household", // one-to-many to person: the other adults in the home
+  householdType: "household_type", // single select: Solo, Multiple, Family
+  cognitive: "cognitive_challenges", // multi-select
+  healthQuestionnaire: "health_questionnaire", // markdown: every answer, written by the portal
+  healthCompleted: "health_questionnaire_completed", // date
 } as const;
+
+/** A Host's references are Reference records too, linked to the Host instead of a Joey. */
+export const HOST_REFERENCE_LINK = "host_id";
 
 /**
  * Written when a Host submits, as the Tally handler does: on a new record, or on one still at
@@ -120,4 +130,23 @@ export const SIGN_UP_VALUES = {
 export const INITIAL_VALUES = {
   stage: "Assignment",
   applicationStatus: "Complete",
+} as const;
+
+/**
+ * The team's move-in checklist on the Match (deal): Host Binder Step 4, ticked in Clarify and shown
+ * on the Host's Getting ready list. Values are the field's option labels.
+ */
+export const DEAL_MOVE_IN_PREP = {
+  field: "move_in_prep_done", // multi-select
+  ein: "EIN",
+  edd: "EDD account",
+  workersComp: "Workers' comp",
+  payroll: "Payroll set up",
+  houseManual: "House Manual",
+  hostTraining: "Host training",
+  joeyTraining: "Joey training",
+  i9w4: "I-9 and W-4",
+  preMoveIn: "Pre-move-in sync",
+  movedIn: "Moved in",
+  firstLookAhead: "First Look-Ahead",
 } as const;

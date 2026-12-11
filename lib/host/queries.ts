@@ -2,7 +2,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getProfile } from "@/lib/profile";
-import { HOST_APPLICATION_SELECT, type HostApplication } from "@/lib/host/application";
+import { HOST_APPLICATION_SELECT, hostServicesOpen, type HostApplication } from "@/lib/host/application";
 import { getClarifyMatches, type ClarifyJoey } from "@/lib/clarify/matches";
 import { sampleJoeysFor } from "@/lib/host/sample-joeys";
 
@@ -95,4 +95,15 @@ export async function getHomePhotos(): Promise<HomePhoto[]> {
     const url = urlByPath.get(p.path);
     return url ? [{ id: p.id, path: p.path, url }] : [];
   });
+}
+
+/**
+ * For the Getting Started pages after the application (Your Household, References, the HSA): Hosts
+ * who are matched go to the full portal, and Hosts who haven't reached Getting to Know You go back.
+ */
+export async function requireOpenHostApplication() {
+  if (await hostHasMatch()) redirect("/host");
+  const bundle = await getHostApplicationBundle();
+  if (!hostServicesOpen(bundle.application, bundle.stages)) redirect("/host/application");
+  return bundle;
 }
