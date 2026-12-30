@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { Check, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/modal";
@@ -107,12 +107,15 @@ export function DisclosureDocument({
   printedName,
   onSign,
   onClose,
+  blank = false,
 }: {
   disclosure: Disclosure;
   current: Signature;
   printedName: string;
   onSign?: (input: SignInput) => Promise<boolean>;
   onClose?: () => void;
+  /** An unsigned copy to read or print, with empty lines where the signature goes. */
+  blank?: boolean;
 }) {
   const id = useId();
   const signed = Boolean(current.signature?.trim());
@@ -159,7 +162,7 @@ export function DisclosureDocument({
             <input
               type="checkbox"
               checked={copy}
-              disabled={signed}
+              disabled={signed || blank}
               onChange={(e) => setCopy(e.target.checked)}
               className="mt-0.5 size-4 shrink-0 accent-foreground"
             />
@@ -182,6 +185,17 @@ export function DisclosureDocument({
             <dd>{printedName || "—"}</dd>
             <dt className="text-muted-foreground">Date</dt>
             <dd>{current.signedAt ? stamp(current.signedAt) : "Just now"}</dd>
+          </dl>
+        ) : blank ? (
+          <dl className="grid grid-cols-[8rem_1fr] items-end gap-x-6 gap-y-5 pt-2">
+            {["Signature", "Printed name", "Date"].map((label) => (
+              <Fragment key={label}>
+                <dt className="text-muted-foreground">{label}</dt>
+                <dd className="h-7 border-b">
+                  <span className="sr-only">Blank</span>
+                </dd>
+              </Fragment>
+            ))}
           </dl>
         ) : (
           <div className="space-y-4">

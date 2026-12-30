@@ -51,8 +51,12 @@ export async function updateSession(request: NextRequest) {
   const selfAuthenticated =
     request.nextUrl.pathname.startsWith("/api/") || request.nextUrl.pathname.startsWith("/clarify/");
 
+  // Copies of what Hosts and Joeys sign, open to anyone.
+  const publicForms = request.nextUrl.pathname === "/forms" || request.nextUrl.pathname.startsWith("/forms/");
+
   if (
     request.nextUrl.pathname !== "/" &&
+    !publicForms &&
     !user &&
     !selfAuthenticated &&
     !request.nextUrl.pathname.startsWith("/login") &&
