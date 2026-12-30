@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return form ? { title: `${form.name} | JoeyCo`, description: form.about } : {};
 }
 
-// A blank copy of one document, to read or print. Nothing can be signed here.
+// The text of one document, to read or print. No signature lines: signing happens in the portal.
 export default async function FormPage({ params }: Props) {
   const form = await findForm(params);
   if (!form) notFound();
@@ -54,7 +54,7 @@ function FormBody({ form }: { form: PublicForm }) {
     case "agreement":
       return (
         <AgreementDocument
-          blocks={renderAgreement(form.template, {})}
+          blocks={renderAgreement(form.template, {}).filter((b) => b.t !== "signatures")}
           signatures={[]}
           names={{}}
           highlight={false}
@@ -64,7 +64,7 @@ function FormBody({ form }: { form: PublicForm }) {
     case "disclosure":
       return (
         <div className="[&_p]:text-base">
-          <DisclosureDocument disclosure={form.disclosure} current={{ signature: null, signedAt: null }} printedName="" blank />
+          <DisclosureDocument disclosure={form.disclosure} current={{ signature: null, signedAt: null }} printedName="" textOnly />
         </div>
       );
     case "text":
